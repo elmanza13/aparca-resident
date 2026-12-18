@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aparca Resident</title>
+<meta name="description" content="Aparca Resident: mapa vecinal para encontrar aparcamiento en la zona verde de Barcelona, con datos abiertos del Ayuntamiento. En català i castellano.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111416);--ink:light-dark(#15181b,#e8ebed);--mute:light-dark(#5b6268,#9aa3aa);--line:light-dark(#e3e6e8,#262b2f);--card:light-dark(#f3f5f6,#191d20);--asf:#1c2023;--vd:#2fd36b;--vdk:light-dark(#128a43,#2fd36b);--yl:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:12px}h3{font-size:22px;margin-bottom:8px}
+p{margin:0 0 10px}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header{background:var(--asf);color:#f2f4f5;padding-bottom:18px}
+header p{color:#b8c0c6;max-width:62ch}
+header .stripe{height:6px;background:repeating-linear-gradient(90deg,var(--vd) 0 38px,transparent 38px 58px);margin:14px 0 18px;max-width:300px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.lang{display:flex;gap:4px}.lang button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #3a4146;background:#262b2f;color:#f2f4f5;font:600 15px Barlow,sans-serif;cursor:pointer}.lang button[aria-pressed=true]{background:#f2f4f5;color:#1c2023}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin-top:16px}
+.ctl label{display:block;font-size:13px;color:#b8c0c6;margin-bottom:4px}
+select,input,button{font:inherit;font-size:16px}
+select,input[type=text],input[type=number],input[type=datetime-local]{min-height:44px;border-radius:8px;border:1px solid #3a4146;background:#262b2f;color:#f2f4f5;padding:6px 10px}
+section select,section input[type=text],section input[type=number],section input[type=datetime-local]{border-color:var(--line);background:var(--bg);color:var(--ink)}
+#barrio{max-width:min(78vw,340px)}
+.days{display:flex;gap:4px}
+.days button{width:44px;height:44px;border-radius:8px;border:1px solid #3a4146;background:#262b2f;color:#f2f4f5;font-weight:600;cursor:pointer}
+.days button[aria-pressed=true]{background:var(--vd);color:#0b2414;border-color:var(--vd)}
+.hr{display:flex;align-items:center;gap:10px}
+.hr input{width:min(52vw,260px);accent-color:var(--vd);height:44px}
+.hr output{font-family:"Barlow Condensed";font-size:26px;font-weight:700;min-width:64px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--vd);color:#0b2414;font-weight:600;cursor:pointer}
+.modo{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;color:#b8c0c6;margin-right:8px}.modo.live{color:var(--vd)}.modo.live::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--vd)}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.chk{display:flex;flex-wrap:wrap;gap:6px 16px}
+.chk label{display:flex;align-items:center;gap:8px;min-height:44px;color:#e2e6e9;font-size:15px;margin:0;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--vd)}
+:focus-visible{outline:3px solid var(--yl);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:0;background:var(--asf)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+#map{height:min(72vh,640px);min-height:420px;background:#1c2023}
+.leaflet-container{background:#1c2023;font:inherit}
+.panel{background:var(--bg);padding:22px max(2.5vw,16px);display:flex;flex-direction:column;gap:18px}
+.now{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score{font-family:"Barlow Condensed";font-size:64px;font-weight:700;line-height:1}
+.score small{font-size:24px;color:var(--mute)}
+.verdict{font-family:"Barlow Condensed";font-size:28px;font-weight:700}
+.v0{color:#d24b3a}.v1{color:#c58a00}.v2{color:var(--vdk)}
+:root[data-theme=dark] .v0{color:#ff7b6b}:root[data-theme=dark] .v1{color:#f2c14e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .v0{color:#ff7b6b}:root:not([data-theme=light]) .v1{color:#f2c14e}}
+.sub{color:var(--mute);font-size:15px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:110px;margin-top:6px}
+.bars button{flex:1;border:0;padding:0;border-radius:3px 3px 0 0;cursor:pointer;background:var(--vdk);opacity:.85;min-height:3px}
+.bars button.c0{background:#d24b3a}.bars button.c1{background:#e0a91d}
+.bars button.sel{outline:2px solid var(--ink);outline-offset:1px;opacity:1}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.streets{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.streets li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
+.streets button{all:unset;cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.streets button:focus-visible{outline:3px solid var(--yl)}
+.pill{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--card);white-space:nowrap}
+.streets a{font-size:14px;color:var(--vdk);white-space:nowrap}
+.legend{display:flex;align-items:center;gap:8px;font-size:13px;color:#b8c0c6;padding:8px 16px;background:var(--asf);flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:6px;border-radius:3px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;background:var(--line);border:2px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.facts div{background:var(--bg);padding:16px}
+.facts b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
+.facts span{color:var(--mute);font-size:15px}
+.heat{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));gap:2px;margin-top:10px}
+.heat div{aspect-ratio:1/1.1;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0b2414;cursor:pointer;min-height:14px}
+.heat .lb{background:none;color:var(--mute);cursor:default;font-weight:500}
+.heat .sel{outline:2px solid var(--ink)}
+.heat .hd{background:none;color:var(--mute);cursor:default;font-weight:500;aspect-ratio:auto}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+form .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:12px}
+form label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+form input,form select{width:100%}
+.log{list-style:none;padding:0;margin:0}
+.log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.log button{min-height:36px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--mute);cursor:pointer}
+.mine{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:8px 0 14px}
+.mine div{background:var(--card);border-radius:10px;padding:12px}
+.mine b{display:block;font-family:"Barlow Condensed";font-size:32px;line-height:1}
+.note{font-size:14px;color:var(--mute)}
+.how{background:var(--card)}
+.how ul{margin:0;padding-left:20px}.how li{margin-bottom:6px}
+.load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b8c0c6;z-index:500;pointer-events:none;font-size:15px}
+.mapwrap{position:relative}
+.share{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:8px;font-size:15px}.share input{width:20px;height:20px;accent-color:var(--vd)}
+.heat .real{box-shadow:inset 0 0 0 2px #ffd23f}
+.zl{color:#e8d48a;font:600 13px/18px Barlow,sans-serif;text-align:center;text-shadow:0 0 3px #1c2023,0 0 3px #1c2023;pointer-events:none}
+.drawbar{position:absolute;left:56px;right:10px;top:10px;z-index:800;background:#1c2023ee;color:#f2f4f5;border:2px solid var(--yl);border-radius:12px;padding:12px 14px;font-size:15px}
+.drawbar p{margin:0 0 8px}.dbrow{display:flex;flex-wrap:wrap;gap:8px}.dbrow input{flex:1 1 140px}.drawbar .btn.ghost{color:#f2f4f5}
+.btn:disabled{opacity:.45;cursor:default}
+#dz{color:var(--yl);border-color:var(--yl)}
+.leaflet-popup-content{font:15px/1.45 Barlow,sans-serif;margin:12px 14px}
+.leaflet-popup-content b{font-size:16px}
+footer{font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="in">
+  <div class="top"><h1>Aparca Resident</h1><div class="lang" id="lang" role="group" aria-label="Idioma"><button type="button" data-l="ca">Català</button><button type="button" data-l="es">Castellano</button></div></div>
+  <div class="stripe"></div>
+  <p data-t>Qué calles y qué horas dan más opciones de encontrar plaza en tu barrio. El mapa usa los 17.000 tramos oficiales de la ciudad con sus horarios y límites reales. La ocupación es una estimación que mejora a medida que registras tus búsquedas.</p>
+  <div class="ctl">
+   <div><label for="barrio" data-t>Barrio o zona</label><select id="barrio"></select></div>
+   <div><label for="zonaSel" data-t>Mi zona de residente</label><select id="zonaSel"><option value="">Ninguna</option></select></div>
+   <div><button class="btn ghost" id="dz" type="button">Dibujar a mano</button></div>
+   <div><label data-t>Día</label><div class="days" id="days"></div></div>
+   <div><label for="hora" data-t>Hora</label><div class="hr"><input type="range" id="hora" min="0" max="23" step="1"><output id="horaOut">--</output></div></div>
+   <div><span class="modo live" id="modo">Ahora</span> <button class="btn ghost" id="ahora" type="button" hidden data-t>Volver a ahora</button></div>
+  </div>
+  <div class="ctl chk" id="filtros">
+   <label><input type="checkbox" id="res"> <span id="resTxt">Tengo distintivo de residente aquí</span></label>
+   <label><input type="checkbox" id="t0"> <span data-t>Verde</span></label>
+   <label><input type="checkbox" id="t1"> <span data-t>Verde solo residentes</span></label>
+   <label><input type="checkbox" id="t2"> <span data-t>Carga y descarga fuera de horario</span></label>
+   <label><input type="checkbox" id="t3"> <span data-t>Azul</span></label>
+  </div>
+ </div>
+</header>
+
+<section class="grid">
+ <div>
+  <div class="mapwrap"><div id="map"></div>
+  <div class="drawbar" id="drawbar" hidden>
+   <p><span data-t><b>Dibuja tu zona a mano</b> (solo si la de la lista no te sirve). Toca el mapa en cada esquina del contorno, en orden.</span> <span id="zCount"></span></p>
+   <div class="dbrow"><input type="text" id="zNom" placeholder="Zona 5" maxlength="40" aria-label="Nombre de la zona" data-ta>
+   <button class="btn" type="button" id="zSave" disabled data-t>Guardar zona</button><button class="btn ghost" type="button" id="zUndo" data-t>Deshacer punto</button><button class="btn ghost" type="button" id="zCancel" data-t>Cancelar</button><button class="btn ghost" type="button" id="zDel" hidden data-t>Borrar zona</button></div>
+  </div><div class="load" id="load">…</div></div>
+  <div class="legend"><span data-t>Probabilidad de encontrar hueco al pasar por el tramo:</span><span data-t>baja</span><span id="leg"></span><span data-t>alta</span><span><i style="background:#4a525a"></i> <span data-t>no disponible a esta hora</span></span></div>
+ </div>
+ <div class="panel">
+  <div>
+   <div class="sub" id="cuando">—</div>
+   <div class="now"><div class="score" id="score">–<small>/10</small></div><div class="verdict" id="verdict"></div></div>
+   <div class="sub" data-t>10 = la mejor hora de la semana aquí.</div>
+   <div class="sub" id="vecinos" style="margin-top:6px;color:var(--vdk);font-weight:600"></div>
+  </div>
+  <div>
+   <h3 id="diaTit">Hoy, hora a hora</h3>
+   <div class="bars" id="bars" role="group" aria-label="Facilidad por hora" data-ta></div>
+   <div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+   <p class="sub" id="mejores" style="margin-top:8px"></p>
+  </div>
+  <div>
+   <h3 data-t>Calles con más opciones ahora</h3>
+   <ul class="streets" id="calles"></ul>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in">
+  <h2 id="semTit">La semana en tu barrio</h2>
+  <p class="sub" data-t>Cada casilla es una hora; cuanto más verde, más fácil. Las casillas con borde amarillo muestran los minutos reales de los vecinos; las demás, tus minutos o la estimación. Toca una para verla en el mapa.</p>
+  <div class="heat" id="heat"></div>
+  <div class="facts" id="facts"></div>
+ </div>
+</section>
+
+<section class="band" style="border-top:1px solid var(--line)">
+ <div class="in cols">
+  <div>
+   <h2 data-t>Registra tu búsqueda</h2>
+   <p class="sub" data-t>Cuando aparques, apunta cuánto tardaste. Si lo compartes, suma a los datos de todos los vecinos de tu zona.</p>
+   <form id="lg">
+    <div class="row">
+     <div><label data-t for="lgMin">Minutos buscando</label><input type="number" id="lgMin" min="0" max="180" inputmode="numeric" required placeholder="12"></div>
+     <div><label data-t for="lgRes">Resultado</label><select id="lgRes"><option data-t value="verde">Encontré en verde</option><option data-t value="azul">Encontré en azul</option><option data-t value="cyd">En carga y descarga (fuera de horario)</option><option data-t value="parking">Acabé en un parking</option><option data-t value="nada">Me rendí</option></select></div>
+    </div>
+    <div class="row">
+     <div><label data-t for="lgCalle">Calle (opcional)</label><input type="text" id="lgCalle" placeholder="Carrer de Verdi"></div>
+     <div><label data-t for="lgWhen">Cuándo (vacío = ahora)</label><input type="datetime-local" id="lgWhen"></div>
+    </div>
+    <label class="share" id="shareRow"><input type="checkbox" id="lgShare" checked> <span data-t>Compartir de forma anónima con los vecinos</span></label>
+    <button class="btn" type="submit" data-t>Guardar búsqueda</button>
+    <span class="note" id="lgMsg" style="margin-left:10px"></span>
+   </form>
+  </div>
+  <div>
+   <h2 data-t>Tu experiencia</h2>
+   <div class="mine" id="mine"></div>
+   <ul class="log" id="log"></ul>
+   <p class="note" id="logNote"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band how">
+ <div class="in cols">
+  <div>
+   <h2 data-t>Qué es dato y qué es estimación</h2>
+   <ul>
+    <li data-t><b>Dato oficial:</b> cada tramo de calle, su color (verde, azul, carga y descarga), número de plazas, horario de regulación y tiempo máximo para visitantes. Fuente: Open Data BCN, B:SM, 3.º trimestre de 2026. Los límites de las 36 zonas de residentes vienen del plano oficial de areaverda.cat.</li>
+    <li data-t><b>Estimación:</b> cuánta gente está aparcada cada hora. Uso curvas típicas de barrio residencial: noches casi llenas, mañanas de laborable más sueltas cuando los vecinos salen a trabajar, y noches y domingos difíciles porque aparcar es libre para todos.</li>
+    <li data-t><b>Lo que mueve el índice:</b> de 8 a 20 h en laborables, quien no es residente solo puede estar 1-2 h en verde, así que esas plazas rotan. Cuando acaba el horario de carga y descarga (a menudo a las 20 h), esas plazas quedan libres de golpe.</li>
+    <li data-t>No sabe de festivos, obras, partidos ni eventos. Las plazas de carga y descarga con normas poco claras fuera de horario no se cuentan. Mira siempre la señal.</li>
+   </ul>
+  </div>
+  <div>
+   <h2 data-t>Lo que viene</h2>
+   <p data-t>Cada búsqueda que compartes ayuda a los demás: con unas cuantas por hora, la casilla de la semana muestra los minutos reales de los vecinos en lugar de la estimación. El siguiente paso es avisar con un toque cuando dejas una plaza, para que quien busca vea “plaza liberada hace 2 min” en el mapa.</p>
+   <p data-t><b>Privacidad:</b> tu historial se queda en tu móvil. Lo que compartes no lleva nombre, correo ni ubicación: solo zona o barrio, día de la semana, hora, minutos y resultado.</p>
+   <footer data-t>Datos: Ajuntament de Barcelona, Open Data BCN (tramos, horarios y tarifas de aparcamiento en superficie; límites de barrios; tramos de calle del mapa de ruido) y plano de zonas de residentes de areaverda.cat (B:SM). Web vecinal, no oficial.</footer>
+  </div>
+ </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const CA={"Qué calles y qué horas dan más opciones de encontrar plaza en tu barrio. El mapa usa los 17.000 tramos oficiales de la ciudad con sus horarios y límites reales. La ocupación es una estimación que mejora a medida que registras tus búsquedas.": "Quins carrers i quines hores donen més opcions de trobar plaça al teu barri. El mapa fa servir els 17.000 trams oficials de la ciutat amb els seus horaris i límits reals. L'ocupació és una estimació que millora a mesura que registres les teves cerques.", "Barrio o zona": "Barri o zona", "Mi zona de residente": "La meva zona de resident", "Día": "Dia", "Hora": "Hora", "Volver a ahora": "Tornar a ara", "Verde": "Verda", "Verde solo residentes": "Verda només residents", "Carga y descarga fuera de horario": "Càrrega i descàrrega fora d'horari", "Azul": "Blava", "\u003cb>Dibuja tu zona a mano\u003c/b> (solo si la de la lista no te sirve). Toca el mapa en cada esquina del contorno, en orden.": "\u003cb>Dibuixa la teva zona a mà\u003c/b> (només si la de la llista no et serveix). Toca el mapa a cada cantonada del contorn, en ordre.", "Guardar zona": "Desar zona", "Deshacer punto": "Desfer punt", "Cancelar": "Cancel·lar", "Borrar zona": "Esborrar zona", "Probabilidad de encontrar hueco al pasar por el tramo:": "Probabilitat de trobar lloc en passar pel tram:", "baja": "baixa", "alta": "alta", "no disponible a esta hora": "no disponible a aquesta hora", "10 = la mejor hora de la semana aquí.": "10 = la millor hora de la setmana aquí.", "Calles con más opciones ahora": "Carrers amb més opcions ara", "Cada casilla es una hora; cuanto más verde, más fácil. Si registras búsquedas, verás tus minutos reales dentro de la casilla. Toca una para verla en el mapa.": "Cada casella és una hora; com més verda, més fàcil. Si registres cerques, hi veuràs els teus minuts reals. Toca'n una per veure-la al mapa.", "Registra tu búsqueda": "Registra la teva cerca", "Cuando aparques, apunta cuánto tardaste. Con unas semanas de datos, la estimación de tu barrio pasa a basarse en tu experiencia real.": "Quan aparquis, apunta quant has trigat. Amb unes setmanes de dades, l'estimació del teu barri passa a basar-se en la teva experiència real.", "Minutos buscando": "Minuts buscant", "Resultado": "Resultat", "Encontré en verde": "He trobat a la verda", "Encontré en azul": "He trobat a la blava", "En carga y descarga (fuera de horario)": "En càrrega i descàrrega (fora d'horari)", "Acabé en un parking": "He acabat en un pàrquing", "Me rendí": "M'he rendit", "Calle (opcional)": "Carrer (opcional)", "Cuándo (vacío = ahora)": "Quan (buit = ara)", "Guardar búsqueda": "Desar cerca", "Tu experiencia": "La teva experiència", "Qué es dato y qué es estimación": "Què és dada i què és estimació", "\u003cb>Dato oficial:\u003c/b> cada tramo de calle, su color (verde, azul, carga y descarga), número de plazas, horario de regulación y tiempo máximo para visitantes. Fuente: Open Data BCN, B:SM, 3.º trimestre de 2026. Los límites de las 36 zonas de residentes vienen del plano oficial de areaverda.cat.": "\u003cb>Dada oficial:\u003c/b> cada tram de carrer, el seu color (verd, blau, càrrega i descàrrega), nombre de places, horari de regulació i temps màxim per a visitants. Font: Open Data BCN, B:SM, 3r trimestre de 2026. Els límits de les 36 zones de residents surten del plànol oficial d'areaverda.cat.", "\u003cb>Estimación:\u003c/b> cuánta gente está aparcada cada hora. Uso curvas típicas de barrio residencial: noches casi llenas, mañanas de laborable más sueltas cuando los vecinos salen a trabajar, y noches y domingos difíciles porque aparcar es libre para todos.": "\u003cb>Estimació:\u003c/b> quanta gent hi ha aparcada cada hora. Fa servir corbes típiques de barri residencial: nits gairebé plenes, matins feiners més fluixos quan els veïns surten a treballar, i nits i diumenges difícils perquè aparcar és lliure per a tothom.", "\u003cb>Lo que mueve el índice:\u003c/b> de 8 a 20 h en laborables, quien no es residente solo puede estar 1-2 h en verde, así que esas plazas rotan. Cuando acaba el horario de carga y descarga (a menudo a las 20 h), esas plazas quedan libres de golpe.": "\u003cb>El que mou l'índex:\u003c/b> de 8 a 20 h els dies feiners, qui no és resident només pot estar 1-2 h a la verda, així que aquestes places roten. Quan s'acaba l'horari de càrrega i descàrrega (sovint a les 20 h), aquestes places queden lliures de cop.", "No sabe de festivos, obras, partidos ni eventos. Las plazas de carga y descarga con normas poco claras fuera de horario no se cuentan. Mira siempre la señal.": "No té en compte festius, obres, partits ni esdeveniments. Les places de càrrega i descàrrega amb normes poc clares fora d'horari no es compten. Mira sempre el senyal.", "Lo que viene": "El que ve", "Esto es la fase 1: te sirve a ti solo. La fase 2 es que los vecinos del barrio puedan avisar con un toque cuando dejan una plaza (o que el móvil lo detecte solo al conectar el Bluetooth del coche). Así quien busca ve “plaza liberada hace 2 min” en el mapa.": "Això és la fase 1: et serveix només a tu. La fase 2 és que els veïns del barri puguin avisar amb un toc quan deixen una plaça (o que el mòbil ho detecti sol en connectar el Bluetooth del cotxe). Així qui busca veu “plaça alliberada fa 2 min” al mapa.", "Tus búsquedas se guardan en privado, en tu propio espacio: nadie más las ve, tampoco quien comparta esta página.": "Les teves cerques es guarden en privat, al teu propi espai: ningú més les veu, tampoc qui comparteixi aquesta pàgina.", "Datos: Ajuntament de Barcelona, Open Data BCN (tramos, horarios y tarifas de aparcamiento en superficie; límites de barrios; tramos de calle del mapa de ruido) y plano de zonas de residentes de areaverda.cat (B:SM). Web vecinal, no oficial.": "Dades: Ajuntament de Barcelona, Open Data BCN (trams, horaris i tarifes d'aparcament en superfície; límits de barris; trams de carrer del mapa de soroll) i plànol de zones de residents d'areaverda.cat (B:SM). Web veïnal, no oficial.", " % por tramo": " % per tram", " (a mano)": " (a mà)", " (mínimo 3)": " (mínim 3)", " plazas": " places", " plazas · ": " places · ", " punto": " punt", " se liberan de golpe a las ": " s'alliberen de cop a les ", " y ": " i ", " · tu mediana: ": " · la teva mediana: ", ", hora a hora": ", hora a hora", ". Peores: ": ". Pitjors: ", ":00 entre semana": ":00 entre setmana", "Abrir en Google Maps": "Obrir a Google Maps", "Ahora": "Ara", "Ahora · ": "Ara · ", "Azul: de pago, máx. ": "Blava: de pagament, màx. ", "Aún no has registrado búsquedas. Solo tú verás este registro.": "Encara no has registrat cerques. Només tu veuràs aquest registre.", "Borrar": "Esborrar", "Carga y descarga": "Càrrega i descàrrega", "Carga y descarga ahora (no aparcar)": "Càrrega i descàrrega ara (no aparcar)", "Cargando tramos… ": "Carregant trams… ", "Dibujar a mano": "Dibuixar a mà", "Editar mi zona": "Editar la meva zona", "El registro está lleno: borra búsquedas antiguas.": "El registre és ple: esborra cerques antigues.", "Elige un barrio arriba.": "Tria un barri a dalt.", "Explorando": "Explorant", "Explorando · ": "Explorant · ", "Fecha no válida.": "Data no vàlida.", "Fuera de horario de carga y descarga: se puede aparcar": "Fora de l'horari de càrrega i descàrrega: s'hi pot aparcar", "Fuera de horario: libre": "Fora d'horari: lliure", "Fuera de horario: libre para todos": "Fora d'horari: lliure per a tothom", "Fuera de horario: revisa la señal": "Fora d'horari: revisa el senyal", "Guardado.": "Desat.", "Guardando…": "Desant…", "Hoy": "Avui", "La semana en ": "La setmana a ", "Mejores horas (entre 7 y 23 h): ": "Millors hores (entre les 7 i les 23 h): ", "Mi zona": "La meva zona", "Ninguna": "Cap", "No disponible a esta hora": "No disponible a aquesta hora", "No hay tramos disponibles con estos filtros.": "No hi ha trams disponibles amb aquests filtres.", "No se pudieron cargar los datos. Recarga la página.": "No s'han pogut carregar les dades. Torna a carregar la pàgina.", "No se pudo borrar.": "No s'ha pogut esborrar.", "No se pudo guardar la zona en tu registro.": "No s'ha pogut desar la zona al teu registre.", "No se pudo guardar. Prueba otra vez.": "No s'ha pogut desar. Torna-ho a provar.", "No se pudo leer tu registro ahora mismo.": "No s'ha pogut llegir el teu registre ara mateix.", "Pon los minutos (0 a 180).": "Posa els minuts (0 a 180).", "Probabilidad estimada de hueco al pasar: ": "Probabilitat estimada de lloc en passar: ", "Regulada: residentes 0,20 €/día; visitantes máx. ": "Regulada: residents 0,20 €/dia; visitants màx. ", "Regulada: visitantes de pago, máx. ": "Regulada: visitants de pagament, màx. ", "Sin conexión al almacenamiento: tus búsquedas se guardan solo en este navegador.": "Sense connexió a l'emmagatzematge: les teves cerques es guarden només en aquest navegador.", "Solo residentes": "Només residents", "Solo residentes con distintivo": "Només residents amb distintiu", "Solo tú ves este registro.": "Només tu veus aquest registre.", "Tengo distintivo (cuenta solo dentro de mi zona)": "Tinc distintiu (compta només dins la meva zona)", "Tengo distintivo de residente aquí": "Tinc distintiu de resident aquí", "Tu registro aún no responde; puedes seguir usando el mapa.": "El teu registre encara no respon; pots continuar fent servir el mapa.", "búsquedas aquí": "cerques aquí", "búsquedas en ": "cerques a ", "encontraste en la calle": "has trobat al carrer", "mediana": "mediana", "plazas azules": "places blaves", "plazas de carga y descarga que se pueden usar fuera de horario": "places de càrrega i descàrrega que es poden fer servir fora d'horari", "plazas verdes (residentes y visitantes)": "places verdes (residents i visitants)", "plazas verdes solo para residentes": "places verdes només per a residents", "tu mejor hora (≥2 búsquedas)": "la teva millor hora (≥2 cerques)", "Difícil": "Difícil", "Regular": "Regular", "Buen momento": "Bon moment", "verde": "verda", "azul": "blava", "carga y descarga": "càrrega i descàrrega", "parking": "pàrquing", "me rendí": "m'he rendit", "Facilidad por hora": "Facilitat per hora", "Nombre de la zona": "Nom de la zona"};
+Object.assign(CA,{"Los datos de vecinos solo se juntan por barrio o por zona oficial.": "Les dades dels veïns només s'agrupen per barri o per zona oficial.", "Vecinos a esta hora: ": "Veïns a aquesta hora: ", " min de mediana (": " min de mediana (", " búsquedas en los últimos 90 días).": " cerques en els últims 90 dies).", "Aún no hay suficientes búsquedas de vecinos para esta hora (hacen falta 3).": "Encara no hi ha prou cerques de veïns per a aquesta hora (en calen 3).", "búsquedas tuyas en ": "cerques teves a ", "búsquedas tuyas aquí": "cerques teves aquí", "tu mediana": "la teva mediana", "Tu historial se guarda solo en este móvil.": "El teu historial es guarda només en aquest mòbil.", "Lo que compartes es anónimo: zona, día de la semana, hora, minutos y resultado. Sin nombre, sin ubicación exacta.": "El que comparteixes és anònim: zona, dia de la setmana, hora, minuts i resultat. Sense nom, sense ubicació exacta.", "No se pudieron cargar los datos de vecinos ahora mismo.": "No s'han pogut carregar les dades dels veïns ara mateix.", "Guardado y compartido con los vecinos. ¡Gracias!": "Desat i compartit amb els veïns. Gràcies!", "Guardado en tu móvil, pero no se pudo compartir ahora.": "Desat al teu mòbil, però no s'ha pogut compartir ara.", " · vecinos: ": " · veïns: ", "Compartir de forma anónima con los vecinos": "Compartir de forma anònima amb els veïns", "Cada casilla es una hora; cuanto más verde, más fácil. Las casillas con borde amarillo muestran los minutos reales de los vecinos; las demás, tus minutos o la estimación. Toca una para verla en el mapa.": "Cada casella és una hora; com més verda, més fàcil. Les caselles amb vora groga mostren els minuts reals dels veïns; les altres, els teus minuts o l'estimació. Toca'n una per veure-la al mapa.", "Cuando aparques, apunta cuánto tardaste. Si lo compartes, suma a los datos de todos los vecinos de tu zona.": "Quan aparquis, apunta quant has trigat. Si ho comparteixes, suma a les dades de tots els veïns de la teva zona.", "Cada búsqueda que compartes ayuda a los demás: con unas cuantas por hora, la casilla de la semana muestra los minutos reales de los vecinos en lugar de la estimación. El siguiente paso es avisar con un toque cuando dejas una plaza, para que quien busca vea “plaza liberada hace 2 min” en el mapa.": "Cada cerca que comparteixes ajuda els altres: amb unes quantes per hora, la casella de la setmana mostra els minuts reals dels veïns en lloc de l'estimació. El pas següent és avisar amb un toc quan deixes una plaça, perquè qui busca vegi “plaça alliberada fa 2 min” al mapa.", "\u003cb>Privacidad:\u003c/b> tu historial se queda en tu móvil. Lo que compartes no lleva nombre, correo ni ubicación: solo zona o barrio, día de la semana, hora, minutos y resultado.": "\u003cb>Privacitat:\u003c/b> el teu historial es queda al teu mòbil. El que comparteixes no porta nom, correu ni ubicació: només zona o barri, dia de la setmana, hora, minuts i resultat."});
+let LANG='es';try{LANG=localStorage.getItem('rp-lang')||((navigator.language||'').toLowerCase().startsWith('ca')?'ca':'es')}catch(e){LANG=(navigator.language||'').toLowerCase().startsWith('ca')?'ca':'es'}
+const norm=x=>x.replace(/\s+/g,' ').trim();
+const tx=x=>LANG==='ca'?(CA[x]??CA[norm(x)]??x):x;
+const LOC=()=>LANG==='ca'?'ca-ES':'es-ES';
+document.querySelectorAll('[data-t]').forEach(e=>e.dataset.es=norm(e.innerHTML));
+document.querySelectorAll('[data-ta]').forEach(e=>e.dataset.esa=e.getAttribute('aria-label'));
+function applyStatic(){
+ document.documentElement.lang=LANG;
+ DN=LANG==='ca'?['dilluns','dimarts','dimecres','dijous','divendres','dissabte','diumenge']:['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+ DS=LANG==='ca'?['Dl','Dt','Dc','Dj','Dv','Ds','Dg']:['L','M','X','J','V','S','D'];
+ VN=VN0.map(v=>tx(v));
+ document.querySelectorAll('[data-t]').forEach(e=>{const v=tx(e.dataset.es);if(e.innerHTML!==v)e.innerHTML=v});
+ document.querySelectorAll('[data-ta]').forEach(e=>e.setAttribute('aria-label',tx(e.dataset.esa)));
+ document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===LANG));
+}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let DN=[];
+let DS=[];
+const TYN=()=>[tx('Verde'),tx('Verde solo residentes'),tx('Carga y descarga'),tx('Azul')];
+const VN0=['Difícil','Regular','Buen momento'];let VN=VN0;
+// Ocupación típica por hora: laborable, sábado, domingo (supuesto, ver nota)
+const R=[
+[.985,.988,.988,.988,.988,.985,.98,.97,.945,.915,.90,.905,.915,.93,.945,.94,.925,.925,.94,.96,.975,.985,.99,.988],
+[.988,.988,.988,.988,.988,.988,.988,.985,.98,.96,.94,.93,.935,.95,.965,.96,.945,.935,.945,.96,.975,.985,.99,.99],
+[.99,.99,.99,.99,.99,.99,.99,.99,.99,.985,.965,.945,.94,.955,.97,.965,.95,.945,.955,.97,.98,.988,.99,.99]];
+// Fracción de residentes que se van por hora
+const RD=[
+[.004,.004,.004,.004,.004,.006,.02,.05,.09,.06,.03,.015,.015,.02,.03,.03,.025,.03,.03,.02,.012,.008,.006,.004],
+[.004,.004,.004,.004,.004,.004,.006,.01,.02,.035,.035,.035,.03,.02,.015,.02,.03,.03,.03,.02,.02,.015,.01,.006],
+[.004,.004,.004,.004,.004,.004,.004,.006,.01,.02,.03,.03,.03,.02,.015,.02,.025,.025,.025,.02,.012,.008,.006,.004]];
+const SC=['#3a4842','#3f6a4b','#3f8d53','#37ad59','#2fcd61','#62e48b','#b9ffcb'];
+const TH=[.06,.12,.2,.3,.42,.58];
+const OFF='#4a525a';
+$('leg').innerHTML=SC.map(c=>'<i style="background:'+c+'"></i>').join('');
+
+let ZONE=null,NB=0,zLayer=null,drw=null,pendB=null;
+let ST=[],STN=[];
+let TR=[],META=null,HOR={},BY=[],heatCache={};
+const st={live:true,b:-1,res:true,ty:[true,true,true,false],d:0,h:0,hi:null};
+try{const p=JSON.parse(localStorage.getItem('aparcar-prefs')||'{}');if(typeof p.b==='number'){st.b=p.b;pendB=p.b}if(typeof p.res==='boolean')st.res=p.res;if(Array.isArray(p.ty)&&p.ty.length===4)st.ty=p.ty.map(Boolean)}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('aparcar-prefs',JSON.stringify({b:st.b,res:st.res,ty:st.ty}))}catch(e){}};
+const setNow=()=>{const n=new Date();st.d=(n.getDay()+6)%7;st.h=n.getHours()};
+const hm=()=>new Date().toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
+setNow();
+
+// controles
+const drawDays=()=>$('days').innerHTML=DS.map((d,i)=>'<button type="button" data-d="'+i+'" aria-label="'+DN[i]+'">'+d+'</button>').join('');
+applyStatic();drawDays();
+const syncCtl=()=>{document.querySelectorAll('#days button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===st.d));$('hora').value=st.h;$('horaOut').textContent=st.live?hm():String(st.h).padStart(2,'0')+':00';$('ahora').hidden=st.live;$('modo').textContent=st.live?tx('Ahora'):tx('Explorando');$('modo').className='modo'+(st.live?' live':'');$('res').checked=st.res;st.ty.forEach((v,i)=>$('t'+i).checked=v)};
+
+function prepHor(){
+ for(const id in META.hor){const r=META.hor[id].r,a=new Uint8Array(168);
+  for(const[days,w]of r)for(const d of days)for(let h=0;h<24;h++)for(const[s,e]of w)if(h+.5>=s&&h+.5<e)a[d*24+h]=1;
+  const sn=new Float32Array(168);
+  for(let k=0;k<168;k++){let n=0;while(n<168&&!a[(k-n+336)%168])n++;sn[k]=n>=168?99:n}
+  HOR[id]={a,sn,s:META.hor[id].s,d:META.hor[id].d}}
+}
+// lambda: huecos esperados al pasar (libres + que se liberan en ~10 min). -1 = no disponible
+function lam(t,k){
+ const ty=t[4],pl=t[5];if(!pl)return 0;
+ const H=HOR[t[6]],reg=H?H.a[k]:0,d=(k/24)|0,h=k%24,dt=d<5?0:d-4,Rb=R[dt][h],rr=RD[dt][h];let occ,dep;
+ if(ty===0){if(reg){occ=Rb-.012;dep=.22/(t[8]||2)+rr}else{occ=Rb;dep=rr}}
+ else if(ty===1){if(isRes(t)){occ=Rb-.03;dep=rr}else if(t[6]===76&&!reg){occ=Rb;dep=rr}else return -1}
+ else if(ty===2){if(reg||!H||H.s)return -1;occ=Rb*(1-.3*Math.exp(-H.sn[k]/1.2));dep=rr}
+ else{if(reg){occ=.83;dep=.7/(t[8]||2)}else{occ=Rb;dep=rr}}
+ occ=Math.min(.995,Math.max(0,occ));return pl*(1-occ)+pl*dep/6;
+}
+const on=t=>st.ty[t[4]];
+const isRes=t=>st.res&&(!ZONE||t[10]===1);
+function idx(b,k){let s=0,p=0;for(const i of BY[b]||[]){const t=TR[i];if(!on(t))continue;p+=t[5];const l=lam(t,k);if(l>0)s+=l}return p?100*s/p:0}
+function week(b){const key=b+'|'+st.res+'|'+st.ty.join('');if(heatCache[key])return heatCache[key];const w=new Float32Array(168);for(let k=0;k<168;k++)w[k]=idx(b,k);return heatCache[key]=w}
+const sc10=(v,w)=>{let mx=0;for(const x of w)mx=Math.max(mx,x);return mx?v/mx*10:0};
+const cat=(v,w)=>{const s=[...w].sort((a,b)=>a-b),lo=s[Math.floor(s.length*.33)],hi=s[Math.floor(s.length*.66)];return v>=hi?2:v>=lo?1:0};
+
+
+// mapa
+const map=L.map('map',{zoomAnimation:false,preferCanvas:true,attributionControl:true}).setView([41.395,2.163],13);
+map.attributionControl.setPrefix(false).addAttribution('Open Data BCN');
+let barrioLayers=[],bucket=new Int8Array(0);
+const Seg=L.Layer.extend({
+ onAdd(m){this.m=m;this.c=L.DomUtil.create('canvas','');this.c.style.pointerEvents='none';m.getPanes().overlayPane.appendChild(this.c);m.on('moveend zoomend resize viewreset',this.draw,this);this.draw()},
+ onRemove(m){this.c.remove();m.off('moveend zoomend resize viewreset',this.draw,this)},
+ draw(){const m=this.m,c=this.c;if(!m||bucket.length!==TR.length)return;const s=m.getSize(),r=window.devicePixelRatio||1;
+  L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0]));c.width=s.x*r;c.height=s.y*r;c.style.width=s.x+'px';c.style.height=s.y+'px';
+  const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.lineCap='round';
+  const z=m.getZoom(),lw=Math.max(1.6,(z-12)*1.8),bd=m.getBounds().pad(.05);
+  const ps=SC.map(()=>new Path2D()),off=new Path2D(),hi=new Path2D();let nh=0;
+  for(let i=0;i<TR.length;i++){const b=bucket[i];if(b===-2)continue;const t=TR[i];
+   if(!bd.contains([t[0],t[1]])&&!bd.contains([t[2],t[3]]))continue;
+   const a=m.latLngToContainerPoint([t[0],t[1]]),e=m.latLngToContainerPoint([t[2],t[3]]);
+   const p=b<0?off:ps[b];p.moveTo(a.x,a.y);p.lineTo(e.x,e.y);
+   if(st.hi&&(st.b===NB?t[10]===1:t[7]===st.b)&&street(t[9])===st.hi){hi.moveTo(a.x,a.y);hi.lineTo(e.x,e.y);nh++}}
+  drawBase(x,m,z,bd,false);
+  x.lineWidth=lw;x.strokeStyle=OFF;x.stroke(off);
+  ps.forEach((p,b)=>{x.strokeStyle=SC[b];x.lineWidth=lw;x.stroke(p)});
+  if(nh){x.strokeStyle='#ffd23f';x.lineWidth=lw+3;x.stroke(hi)}
+  drawBase(x,m,z,bd,true);
+ }});
+const seg=new Seg();
+const street=a=>(a||'').split(',')[0].trim().replace(/^\d+\s*\.?-?\s*/,'');
+const SMALL=new Set(['de','del','dels','la','les','el','els','i','a','d','l']);
+const title=s=>s.toLowerCase().replace(/[a-zà-ÿ·]+/g,(w,o)=>o&&SMALL.has(w)?w:w[0].toUpperCase()+w.slice(1)).replace(/\b(D|L)'/g,(m,c,o)=>o?c.toLowerCase()+"'":m);
+// callejero de fondo (tramos de calle del Ayuntamiento) y nombres
+function drawBase(x,m,z,bd,labels){
+ if(!ST.length)return;const S=bd.getSouth(),N=bd.getNorth(),W=bd.getWest(),E=bd.getEast();
+ if(!labels){const p=new Path2D();
+  for(const s of ST){if(s.b[0]>N||s.b[2]<S||s.b[1]>E||s.b[3]<W)continue;const q=s.q;let a=m.latLngToContainerPoint([q[0],q[1]]);p.moveTo(a.x,a.y);for(let i=2;i<q.length;i+=2){a=m.latLngToContainerPoint([q[i],q[i+1]]);p.lineTo(a.x,a.y)}}
+  x.strokeStyle='#30363b';x.lineWidth=Math.max(.8,(z-13)*2.2);x.lineJoin='round';x.stroke(p);return}
+ if(z<16)return;
+ x.font='600 '+(z>=17?14:12)+'px Barlow, sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=3.5;x.strokeStyle='#1c2023';x.fillStyle='#e6eaed';
+ const used=new Set(),cell=z>=17?170:230,seen={};
+ for(const s of ST){if(!s.n||s.b[0]>N||s.b[2]<S||s.b[1]>E||s.b[3]<W)continue;const q=s.q;let best=null,bl=0;
+  for(let i=0;i<q.length-2;i+=2){const a=m.latLngToContainerPoint([q[i],q[i+1]]),b=m.latLngToContainerPoint([q[i+2],q[i+3]]),l=Math.hypot(b.x-a.x,b.y-a.y);if(l>bl){bl=l;best=[a,b]}}
+  if(!best)continue;const t=STN[s.n],w=x.measureText(t).width;if(bl<w+16)continue;
+  const cx=(best[0].x+best[1].x)/2,cy=(best[0].y+best[1].y)/2,k=s.n+':'+Math.floor(cx/cell)+':'+Math.floor(cy/cell),gk=Math.floor(cx/60)+':'+Math.floor(cy/30);
+  if(seen[k]||used.has(gk))continue;seen[k]=1;used.add(gk);
+  let ang=Math.atan2(best[1].y-best[0].y,best[1].x-best[0].x);if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;
+  x.save();x.translate(cx,cy);x.rotate(ang);x.strokeText(t,0,0);x.fillText(t,0,0);x.restore()}
+}
+
+function regText(t,k){const H=HOR[t[6]],reg=H?H.a[k]:0,ty=t[4];
+ if(ty===0)return reg?(isRes(t)?tx('Regulada: residentes 0,20 €/día; visitantes máx. ')+(t[8]||2)+' h':tx('Regulada: visitantes de pago, máx. ')+(t[8]||2)+' h'):tx('Fuera de horario: libre para todos');
+ if(ty===1)return isRes(t)?tx('Solo residentes'):(t[6]===76&&!reg?tx('Fuera de horario: libre'):tx('Solo residentes con distintivo'));
+ if(ty===2)return reg?tx('Carga y descarga ahora (no aparcar)'):(H&&H.s?tx('Fuera de horario: revisa la señal'):tx('Fuera de horario de carga y descarga: se puede aparcar'));
+ return reg?tx('Azul: de pago, máx. ')+(t[8]||2)+' h':tx('Fuera de horario: libre para todos')}
+map.on('click',e=>{
+ if(drw){drw.pts.push([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]);redrawDraw();return}
+ const k=st.d*24+st.h,cp=e.containerPoint;let best=-1,bd=12;
+ const b=map.getBounds();
+ for(let i=0;i<TR.length;i++){if(bucket[i]===-2)continue;const t=TR[i];if(!b.contains([t[0],t[1]]))continue;
+  const a=map.latLngToContainerPoint([t[0],t[1]]),q=map.latLngToContainerPoint([t[2],t[3]]);
+  const dx=q.x-a.x,dy=q.y-a.y,L2=dx*dx+dy*dy;let u=L2?((cp.x-a.x)*dx+(cp.y-a.y)*dy)/L2:0;u=Math.max(0,Math.min(1,u));
+  const d=Math.hypot(a.x+u*dx-cp.x,a.y+u*dy-cp.y);if(d<bd){bd=d;best=i}}
+ if(best<0){const bi=barrioAt(e.latlng.lat,e.latlng.lng);if(bi>=0&&bi!==st.b){st.b=bi;$('barrio').value=bi;savePrefs();update(true)}return}
+ const t=TR[best],l=lam(t,k),p=l<0?null:1-Math.exp(-l);
+ const n=document.createElement('div');
+ const h=document.createElement('b');h.textContent=title(t[9]);n.appendChild(h);
+ const add=s=>{const d=document.createElement('div');d.textContent=s;n.appendChild(d)};
+ add(TYN()[t[4]]+' · '+t[5]+tx(' plazas'));add(regText(t,k));
+ add(p===null?tx('No disponible a esta hora'):tx('Probabilidad estimada de hueco al pasar: ')+Math.round(p*100)+' %');
+ const a=document.createElement('a');a.href='https://www.google.com/maps/search/?api=1&query='+t[0]+','+t[1];a.textContent=tx('Abrir en Google Maps');a.target='_blank';a.rel='noopener';n.appendChild(a);
+ L.popup().setLatLng(e.latlng).setContent(n).openOn(map);
+});
+function inPoly(lat,lng,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const[yi,xi]=ring[i],[yj,xj]=ring[j];if((yi>lat)!==(yj>lat)&&lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)c=!c}return c}
+function barrioAt(lat,lng){if(ZONE&&inPoly(lat,lng,ZONE.pts))return NB;return META.barris.slice(0,NB).findIndex(b=>b.p.some(r=>inPoly(lat,lng,r)))}
+
+function drawBarrios(){
+ barrioLayers=META.barris.map((b,i)=>L.polygon(b.p,{interactive:false,color:'#6b757c',weight:1,opacity:.6,fill:false}).addTo(map));
+}
+function styleBarrios(){if(zLayer)zLayer.setStyle({weight:st.b===NB?4:2,opacity:st.b===NB?1:.7});barrioLayers.forEach((l,i)=>l.setStyle(i===st.b?{color:'#ffd23f',weight:3,opacity:1}:{color:'#6b757c',weight:1,opacity:.55}))}
+
+// render
+function update(zoom){
+ const k=st.d*24+st.h;heatCacheGuard();
+ bucket=new Int8Array(TR.length);
+ for(let i=0;i<TR.length;i++){const t=TR[i];if(!on(t)){bucket[i]=-2;continue}const l=lam(t,k);if(l<0){bucket[i]=-1;continue}const p=1-Math.exp(-l);let b=0;while(b<TH.length&&p>=TH[b])b++;bucket[i]=b}
+ seg.draw();styleBarrios();
+ if(st.b<0)return;
+ const B=META.barris[st.b],w=week(st.b),v=w[k];
+ if(zoom){const lb=L.latLngBounds(B.p.flat());map.fitBounds(lb,{padding:[16,16]})}
+ const c=cat(v,w);
+ $('cuando').textContent=(st.live?tx('Ahora · '):tx('Explorando · '))+B.n+' · '+DN[st.d]+' '+(st.live?hm():String(st.h).padStart(2,'0')+':00');
+ $('score').innerHTML=esc(sc10(v,w).toFixed(1).replace('.',','))+'<small>/10</small>';
+ $('verdict').textContent=VN[c];$('verdict').className='verdict v'+c;
+ // barras del día
+ const hoy=st.d===(new Date().getDay()+6)%7;
+ $('diaTit').textContent=(hoy?tx('Hoy'):LANG==='ca'?DN[st.d][0].toUpperCase()+DN[st.d].slice(1):'El '+DN[st.d])+tx(', hora a hora');
+ let mx=0;for(const x of w)mx=Math.max(mx,x);
+ $('bars').innerHTML=Array.from({length:24},(_,h)=>{const x=w[st.d*24+h],cc=cat(x,w);return '<button type="button" data-h="'+h+'" class="c'+cc+(h===st.h?' sel':'')+'" style="height:'+Math.max(3,x/mx*100)+'%" aria-label="'+h+' h: '+VN[cc]+'" title="'+h+':00 · '+VN[cc]+'"></button>'}).join('');
+ const top=Array.from({length:24},(_,h)=>[h,w[st.d*24+h]]).filter(([h])=>h>=7&&h<=23).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([h])=>h).sort((a,b)=>a-b);
+ const worst=Array.from({length:24},(_,h)=>[h,w[st.d*24+h]]).filter(([h])=>h>=7).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([h])=>h).sort((a,b)=>a-b);
+ $('mejores').textContent=tx('Mejores horas (entre 7 y 23 h): ')+top.map(h=>h+':00').join(', ')+tx('. Peores: ')+worst.map(h=>h+':00').join(tx(' y '))+'.';
+ // calles
+ const g={};for(const i of BY[st.b]){const t=TR[i];if(!on(t))continue;const l=lam(t,k);if(l<=0)continue;const s=street(t[9]);(g[s]=g[s]||{s,l:0,p:0,n:0,q:0,a:t}).l+=l;g[s].p+=t[5];g[s].n++;g[s].q+=1-Math.exp(-l)}
+ const ls=Object.values(g).sort((a,b)=>b.l-a.l).slice(0,8);
+ $('calles').innerHTML=ls.length?ls.map(o=>'<li><button type="button" data-s="'+esc(o.s)+'">'+esc(title(o.s))+'</button><span class="pill">'+o.p+tx(' plazas · ')+Math.round(o.q/o.n*100)+tx(' % por tramo')+'</span><a href="https://www.google.com/maps/search/?api=1&query='+o.a[0]+','+o.a[1]+'" target="_blank" rel="noopener">Maps</a></li>').join(''):'<li class="sub">'+tx('No hay tramos disponibles con estos filtros.')+'</li>';
+ heat();facts();mine();
+}
+let lastKey='';function heatCacheGuard(){const k=st.res+'|'+st.ty.join('');if(k!==lastKey){heatCache={};lastKey=k}}
+
+function heat(){
+ const w=week(st.b),bk=byHour();let mx=0,mn=1e9;for(const x of w){mx=Math.max(mx,x);mn=Math.min(mn,x)}
+ let h='<div class="hd"></div>'+Array.from({length:24},(_,i)=>'<div class="hd">'+(i%6===0?i:'')+'</div>').join('');
+ for(let d=0;d<7;d++){h+='<div class="lb">'+DS[d]+'</div>';for(let x=0;x<24;x++){const k=d*24+x,f=(w[k]-mn)/((mx-mn)||1),c=commAt(k),m=c?c.m:bk[k];let b=Math.min(6,Math.floor(f*7));if(c)b=Math.max(0,Math.min(6,6-Math.round(c.m/4)));
+  h+='<div data-k="'+k+'" class="'+(d===st.d&&x===st.h?'sel':'')+(c?' real':'')+'" style="background:'+SC[b]+';color:'+(b>3?'#0b2414':'#e9fff0')+'" title="'+DN[d]+' '+x+':00'+(c?tx(' · vecinos: ')+c.m+' min ('+c.n+')':bk[k]!=null?tx(' · tu mediana: ')+bk[k]+' min':'')+'">'+(m!=null?esc(m):'')+'</div>'}}
+ $('heat').innerHTML=h;$('semTit').textContent=tx('La semana en ')+META.barris[st.b].n;
+}
+function facts(){
+ let vm=0,vr=0,az=0,cy=0;const op=new Array(24).fill(0);
+ for(const i of BY[st.b]){const t=TR[i];if(t[4]===0)vm+=t[5];else if(t[4]===1)vr+=t[5];else if(t[4]===3)az+=t[5];else{const H=HOR[t[6]];if(H&&!H.s){cy+=t[5];for(let h=1;h<24;h++)if(H.a[h-1]&&!H.a[h])op[h]+=t[5]}}}
+ const oh=op.indexOf(Math.max(...op));
+ const F=[[vm,tx('plazas verdes (residentes y visitantes)')],[vr,tx('plazas verdes solo para residentes')],[cy,tx('plazas de carga y descarga que se pueden usar fuera de horario')+(op[oh]?'; '+op[oh]+tx(' se liberan de golpe a las ')+oh+tx(':00 entre semana'):'')],[az,tx('plazas azules')]];
+ $('facts').innerHTML=F.map(([n,s])=>'<div><b>'+n.toLocaleString(LOC())+'</b><span>'+esc(s)+'</span></div>').join('');
+}
+
+// registro: personal en este móvil + compartido anónimo (Supabase, opcional)
+const CFG=window.APARCA_CFG||{};const SHARED=!!(CFG.url&&CFG.key);
+let LOGS=[],COMM={};
+const RES0={verde:'verde',azul:'azul',cyd:'carga y descarga',parking:'parking',nada:'me rendí'};const RES=new Proxy({},{get:(o,k)=>RES0[k]?tx(RES0[k]):''});
+const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+function areaKey(){if(st.b===NB)return ZONE&&ZONE.code?'z'+ZONE.code:null;return st.b>=0?'b'+st.b:null}
+function byHour(){const m={};for(const r of LOGS){if(r.b!==st.b)continue;(m[r.k]=m[r.k]||[]).push(r.min)}const o={};for(const k in m)o[k]=med(m[k]);return o}
+function commAt(k){const a=COMM[areaKey()+'|'+k];return a&&a.length>=3?{m:med(a),n:a.length}:null}
+function vecinos(){const el=$('vecinos');if(!el)return;if(!SHARED){el.textContent='';return}
+ const k=st.d*24+st.h,c=commAt(k),ak=areaKey();
+ el.textContent=!ak?tx('Los datos de vecinos solo se juntan por barrio o por zona oficial.'):c?tx('Vecinos a esta hora: ')+c.m+tx(' min de mediana (')+c.n+tx(' búsquedas en los últimos 90 días).'):tx('Aún no hay suficientes búsquedas de vecinos para esta hora (hacen falta 3).')}
+function mine(){
+ const L_=LOGS.filter(r=>r.b===st.b),n=L_.length;
+ if(!n){$('mine').innerHTML='<div><b>0</b>'+tx('búsquedas tuyas en ')+esc(META.barris[st.b].n)+'</div>'}
+ else{const a=L_.map(r=>r.min),ok=L_.filter(r=>r.res==='verde'||r.res==='azul'||r.res==='cyd').length;
+  const byH={};L_.forEach(r=>{const h=r.k%24;(byH[h]=byH[h]||[]).push(r.min)});
+  const hs=Object.entries(byH).filter(([,v])=>v.length>=2).map(([h,v])=>[+h,v.reduce((s,x)=>s+x,0)/v.length]).sort((x,y)=>x[1]-y[1]);
+  $('mine').innerHTML='<div><b>'+n+'</b>'+tx('búsquedas tuyas aquí')+'</div><div><b>'+med(a)+' min</b>'+tx('tu mediana')+'</div><div><b>'+Math.round(ok/n*100)+' %</b>'+tx('encontraste en la calle')+'</div>'+(hs.length>=2?'<div><b>'+hs[0][0]+':00</b>'+tx('tu mejor hora (≥2 búsquedas)')+'</div>':'')}
+ const all=[...LOGS].sort((a,b)=>b.t-a.t).slice(0,12);
+ $('log').innerHTML=all.map(r=>{const d=new Date(r.t);return '<li><span>'+esc(d.toLocaleDateString(LOC(),{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'}))+' · <b>'+esc(r.min)+' min</b> · '+esc(RES[r.res]||'')+(r.calle?' · '+esc(r.calle):'')+' <span class="sub">('+esc(META.barris[r.b]?.n||'')+')</span></span><button type="button" data-del="'+esc(r.id)+'">'+tx('Borrar')+'</button></li>'}).join('');
+ vecinos();
+}
+function setLogs(a){LOGS=a.filter(r=>typeof r.t==='number'&&typeof r.min==='number'&&typeof r.b==='number');if(META&&st.b>=0){heat();mine()}}
+function logNote(){$('logNote').textContent=tx('Tu historial se guarda solo en este móvil.')+(SHARED?' '+tx('Lo que compartes es anónimo: zona, día de la semana, hora, minutos y resultado. Sin nombre, sin ubicación exacta.'):'')}
+function loadLocal(){$('shareRow').hidden=!SHARED;try{gotZone(JSON.parse(localStorage.getItem('aparcar-zona')||'null'))}catch(e){}try{setLogs(JSON.parse(localStorage.getItem('aparcar-logs')||'[]'))}catch(e){setLogs([])}logNote()}
+async function loadComm(){if(!SHARED)return;
+ try{const since=new Date(Date.now()-90*864e5).toISOString();
+  const r=await fetch(CFG.url+'/rest/v1/busquedas?select=area,k,min&created_at=gte.'+encodeURIComponent(since)+'&limit=50000',{headers:{apikey:CFG.key,Authorization:'Bearer '+CFG.key}});
+  if(!r.ok)throw 0;const rows=await r.json();const c={};
+  for(const x of rows){if(typeof x.area!=='string'||!Number.isInteger(x.k)||!Number.isInteger(x.min))continue;(c[x.area+'|'+x.k]=c[x.area+'|'+x.k]||[]).push(x.min)}
+  COMM=c;if(META&&st.b>=0){heat();vecinos()}}catch(e){const el=$('vecinos');if(el)el.textContent=tx('No se pudieron cargar los datos de vecinos ahora mismo.')}}
+async function share(r){const area=areaKey();if(!SHARED||!area||!$('lgShare').checked)return false;
+ const x=await fetch(CFG.url+'/rest/v1/busquedas',{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+CFG.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({area,k:r.k,min:r.min,res:r.res})});
+ if(!x.ok)throw 0;(COMM[area+'|'+r.k]=COMM[area+'|'+r.k]||[]).push(r.min);return true}
+$('lg').addEventListener('submit',async e=>{
+ e.preventDefault();if(st.b<0){$('lgMsg').textContent=tx('Elige un barrio arriba.');return}
+ const min=Math.round(+$('lgMin').value);if(!(min>=0&&min<=180)){$('lgMsg').textContent=tx('Pon los minutos (0 a 180).');return}
+ const wv=$('lgWhen').value,d=wv?new Date(wv):new Date();if(isNaN(d)){$('lgMsg').textContent=tx('Fecha no válida.');return}
+ const r={id:'l'+Date.now(),t:d.getTime(),k:((d.getDay()+6)%7)*24+d.getHours(),min,res:$('lgRes').value,calle:$('lgCalle').value.trim().slice(0,80),b:st.b};
+ const a=[...LOGS,r];try{localStorage.setItem('aparcar-logs',JSON.stringify(a))}catch(e){}setLogs(a);
+ $('lgMin').value='';$('lgCalle').value='';$('lgWhen').value='';$('lgMsg').textContent=tx('Guardado.');
+ try{if(await share(r)){$('lgMsg').textContent=tx('Guardado y compartido con los vecinos. ¡Gracias!');heat();vecinos()}}catch(err){$('lgMsg').textContent=tx('Guardado en tu móvil, pero no se pudo compartir ahora.')}
+});
+$('log').addEventListener('click',e=>{const id=e.target.dataset?.del;if(!id)return;const a=LOGS.filter(r=>r.id!==id);try{localStorage.setItem('aparcar-logs',JSON.stringify(a))}catch(err){}setLogs(a)});
+
+// idioma
+$('lang').addEventListener('click',e=>{const l=e.target.dataset?.l;if(!l||l===LANG)return;LANG=l;try{localStorage.setItem('rp-lang',l)}catch(err){}applyStatic();drawDays();map.closePopup();if(META){fillSelect();syncCtl();update();mine();logNote();if(!TR.length)$('load').textContent=tx('Cargando tramos… ')}});
+// eventos
+$('days').addEventListener('click',e=>{const d=e.target.dataset.d;if(d==null)return;st.live=false;st.d=+d;syncCtl();update()});
+$('hora').addEventListener('input',()=>{st.live=false;st.h=+$('hora').value;syncCtl();update()});
+$('ahora').addEventListener('click',()=>{st.live=true;setNow();syncCtl();update()});
+$('barrio').addEventListener('change',()=>{st.b=+$('barrio').value;st.hi=null;savePrefs();update(true)});
+$('res').addEventListener('change',()=>{st.res=$('res').checked;savePrefs();update()});
+[0,1,2,3].forEach(i=>$('t'+i).addEventListener('change',()=>{st.ty[i]=$('t'+i).checked;savePrefs();update()}));
+$('bars').addEventListener('click',e=>{const h=e.target.dataset.h;if(h==null)return;st.live=false;st.h=+h;syncCtl();update()});
+$('heat').addEventListener('click',e=>{const k=e.target.dataset.k;if(k==null)return;st.live=false;st.d=(+k/24)|0;st.h=+k%24;syncCtl();update();$('map').scrollIntoView({behavior:'smooth',block:'center'})});
+$('calles').addEventListener('click',e=>{const s=e.target.closest('button')?.dataset.s;if(!s)return;st.hi=st.hi===s?null:s;
+ if(st.hi){const pts=BY[st.b].map(i=>TR[i]).filter(t=>street(t[9])===s).flatMap(t=>[[t[0],t[1]],[t[2],t[3]]]);if(pts.length)map.fitBounds(pts,{padding:[60,60],maxZoom:17})}seg.draw()});
+
+// sigue el reloj mientras estés en modo Ahora
+let lastK=-1;setInterval(()=>{if(!st.live||!TR.length)return;setNow();const k=st.d*24+st.h;syncCtl();if(k!==lastK){lastK=k;update()}else if(st.b>=0)$('cuando').textContent=tx('Ahora · ')+META.barris[st.b].n+' · '+DN[st.d]+' '+hm()},30000);
+// zona de residente dibujada
+function fillSelect(){const opts={};META.barris.slice(0,NB).forEach((b,i)=>(opts[b.d]=opts[b.d]||[]).push([i,b.n]));
+ $('barrio').innerHTML=(ZONE?'<optgroup label="'+tx('Mi zona')+'"><option value="'+NB+'">'+esc(ZONE.n)+'</option></optgroup>':'')+Object.entries(opts).map(([d,l])=>'<optgroup label="'+esc(d)+'">'+l.map(([i,n])=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'</optgroup>').join('');
+ if(st.b>=0)$('barrio').value=st.b;
+ $('dz').textContent=ZONE&&!ZONE.code?tx('Editar mi zona'):tx('Dibujar a mano');
+ $('zonaSel').innerHTML='<option value="">'+tx('Ninguna')+'</option>'+META.zones.map(z=>'<option value="'+esc(z.c)+'">Zona '+esc(z.c)+'</option>').join('')+(ZONE&&!ZONE.code?'<option value="_m">'+esc(ZONE.n)+tx(' (a mano)')+'</option>':'');$('zonaSel').value=ZONE?(ZONE.code||'_m'):'';$('resTxt').textContent=ZONE?tx('Tengo distintivo (cuenta solo dentro de mi zona)'):tx('Tengo distintivo de residente aquí')}
+function applyZone(z){
+ if(z&&z.code){const oz=META.zones.find(o=>o.c===z.code);z=oz?{n:'Zona '+oz.c,pts:oz.p,code:oz.c}:null}
+ ZONE=z&&Array.isArray(z.pts)&&z.pts.length>=3?{n:String(z.n||tx('Mi zona')).slice(0,40),pts:z.pts,code:z.code||''}:null;
+ META.barris.length=NB;BY[NB]=[];
+ if(zLayer){zLayer.remove();zLayer=null}
+ for(let i=0;i<TR.length;i++){const t=TR[i];t[10]=ZONE&&inPoly((t[0]+t[2])/2,(t[1]+t[3])/2,ZONE.pts)?1:0;if(t[10])BY[NB].push(i)}
+ if(ZONE){META.barris[NB]={n:ZONE.n,d:'Mi zona',p:[ZONE.pts]};zLayer=L.polygon(ZONE.pts,{interactive:false,color:'#ffd23f',weight:2,dashArray:'8 6',fillColor:'#ffd23f',fillOpacity:.06}).addTo(map)}
+ else if(st.b>=NB)st.b=META.barris.findIndex(b=>b.n==="la Dreta de l'Eixample");
+ heatCache={};lastKey='';fillSelect();
+}
+let zKey='null';
+function gotZone(d){const z=d&&typeof d.code==='string'&&d.code?{code:d.code}:d&&Array.isArray(d.pts)?{n:d.n,pts:d.pts.map(p=>Array.isArray(p)?p:[p.a,p.o]).filter(p=>isFinite(p[0])&&isFinite(p[1]))}:null;
+ const k=JSON.stringify(z);if(k===zKey||!TR.length)return;zKey=k;applyZone(z);
+ if(ZONE&&pendB===NB){st.b=NB;$('barrio').value=NB;pendB=null;update(true)}else update()}
+async function saveZone(z){zKey=JSON.stringify(z);try{z?localStorage.setItem('aparcar-zona',JSON.stringify(z.code?{code:z.code}:z)):localStorage.removeItem('aparcar-zona')}catch(e){}}
+function redrawDraw(){if(drw.layer)drw.layer.remove();const P=drw.pts;
+ drw.layer=L.layerGroup([P.length>1?L.polygon(P,{interactive:false,color:'#ffd23f',weight:3,dashArray:'6 6',fillOpacity:.1}):null,...P.map(p=>L.circleMarker(p,{interactive:false,radius:6,color:'#ffd23f',weight:3,fillColor:'#1c2023',fillOpacity:1}))].filter(Boolean)).addTo(map);
+ $('zCount').textContent=P.length?P.length+tx(' punto')+(P.length>1?'s':'')+(P.length<3?tx(' (mínimo 3)'):''):'';$('zSave').disabled=P.length<3}
+function endDraw(){if(drw&&drw.layer)drw.layer.remove();drw=null;$('drawbar').hidden=true;map.getContainer().style.cursor='';if(zLayer)zLayer.setStyle({opacity:1})}
+$('dz').addEventListener('click',()=>{if(!TR.length)return;map.closePopup();const man=ZONE&&!ZONE.code;drw={pts:man?ZONE.pts.map(p=>[...p]):[]};$('zNom').value=man?ZONE.n:'';$('zDel').hidden=!man;$('drawbar').hidden=false;map.getContainer().style.cursor='crosshair';if(zLayer)zLayer.setStyle({opacity:0});
+ if(ZONE)map.fitBounds(ZONE.pts,{padding:[40,40]});else if(map.getZoom()<15)map.setZoom(15);redrawDraw();$('map').scrollIntoView({behavior:'smooth',block:'start'})});
+$('zonaSel').addEventListener('change',async()=>{const v=$('zonaSel').value;if(v==='_m'||!TR.length)return;
+ const z=v?{code:v}:null;applyZone(z);if(ZONE){st.b=NB;st.hi=null;$('barrio').value=NB}savePrefs();update(true);try{await saveZone(ZONE?{code:ZONE.code}:null)}catch(e){$('lgMsg').textContent=tx('No se pudo guardar la zona en tu registro.')}});
+function drawZones(){META.zones.forEach(z=>{L.polygon(z.p,{interactive:false,color:'#c9b25a',weight:1,opacity:.45,dashArray:'2 5',fill:false}).addTo(map);
+ const c=L.polygon(z.p).getBounds().getCenter();L.marker(c,{interactive:false,keyboard:false,icon:L.divIcon({className:'zl',html:esc(z.c),iconSize:[30,18]})}).addTo(map)})}
+$('zUndo').addEventListener('click',()=>{if(!drw)return;drw.pts.pop();redrawDraw()});
+$('zCancel').addEventListener('click',endDraw);
+$('zSave').addEventListener('click',async()=>{if(!drw||drw.pts.length<3)return;const z={n:$('zNom').value.trim().slice(0,40)||tx('Mi zona'),pts:drw.pts};endDraw();applyZone(z);st.b=NB;st.hi=null;$('barrio').value=NB;savePrefs();update(true);
+ try{await saveZone(z)}catch(e){$('lgMsg').textContent=tx('No se pudo guardar la zona en tu registro.')}});
+$('zDel').addEventListener('click',async()=>{endDraw();applyZone(null);savePrefs();update(true);try{await saveZone(null)}catch(e){}});
+// carga
+async function getJSON(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const rd=r.body.getReader();let n=0;const ch=[];for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;cb&&cb(n)}const b=new Uint8Array(n);let o=0;for(const c of ch){b.set(c,o);o+=c.length}return JSON.parse(new TextDecoder().decode(b))}
+(async()=>{
+ syncCtl();
+ try{
+  META=await getJSON('meta.json');prepHor();
+  NB=META.barris.length;fillSelect();
+  drawBarrios();drawZones();
+  getJSON('carrers.json').then(c=>{STN=c.n.map(n=>title(n.replace(/^\d+\s*\.?-?\s*/,'')));ST=c.s.map(r=>{const q=new Float64Array(r.length-1);let b=[90,180,-90,-180];for(let i=1;i<r.length;i+=2){const la=41.3+r[i]/1e5,lo=2+r[i+1]/1e5;q[i-1]=la;q[i]=lo;b=[Math.min(b[0],la),Math.min(b[1],lo),Math.max(b[2],la),Math.max(b[3],lo)]}return{n:r[0],q,b}});seg.draw()}).catch(()=>{});
+  TR=await getJSON('trams.json',n=>$('load').textContent=tx('Cargando tramos… ')+(n/1048576).toFixed(1)+' MB');
+  TR.forEach((t,i)=>{if(t[7]>=0)(BY[t[7]]=BY[t[7]]||[]).push(i)});
+  if(st.b<0||st.b>=NB)st.b=META.barris.findIndex(b=>b.n==="la Dreta de l'Eixample");
+  $('barrio').value=st.b;
+  $('load').remove();seg.addTo(map);update(true);
+ }catch(e){console.error(e.stack);$('load')&&($('load').textContent=tx('No se pudieron cargar los datos. Recarga la página.'))}
+ loadLocal();loadComm();
+})();
+}
+</script>
+</body>
+</html>
