@@ -97,6 +97,11 @@ form input,form select{width:100%}
 .mapwrap{position:relative}
 .share{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:8px;font-size:15px}.share input{width:20px;height:20px;accent-color:var(--vd)}
 .heat .real{box-shadow:inset 0 0 0 2px #ffd23f}
+.geo{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.geo button{width:40px;height:40px;border-radius:8px;border:0;background:#1c2023;color:#e6eaed;box-shadow:0 1px 5px rgba(0,0,0,.5);cursor:pointer;display:grid;place-items:center}
+.geo button.on{color:#ff4fa3}.geo button:focus-visible{outline:2px solid #fff}
+.geo .msg{max-width:220px;background:#1c2023;color:#e6eaed;font:500 13px/1.35 Barlow,sans-serif;padding:7px 10px;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.me{width:18px;height:18px;border-radius:50%;background:#ff4fa3;border:3px solid #fff;box-shadow:0 0 0 2px #1c2023,0 0 10px #ff4fa3}
 .zl{color:#cfd6db;font:600 13px/18px Barlow,sans-serif;text-align:center;text-shadow:0 0 3px #1c2023,0 0 3px #1c2023;pointer-events:none}
 .drawbar{position:absolute;left:56px;right:10px;top:10px;z-index:800;background:#1c2023ee;color:#f2f4f5;border:2px solid var(--yl);border-radius:12px;padding:12px 14px;font-size:15px}
 .drawbar p{margin:0 0 8px}.dbrow{display:flex;flex-wrap:wrap;gap:8px}.dbrow input{flex:1 1 140px}.drawbar .btn.ghost{color:#f2f4f5}
@@ -330,6 +335,27 @@ const Seg=L.Layer.extend({
   drawBase(x,m,z,bd,true);
  }});
 const seg=new Seg();
+// ubicación del usuario (solo se usa en el móvil, no se guarda ni se envía)
+const GEO={on:false,id:null,mk:null,acc:null,first:true};
+const geoCtl=L.control({position:'topright'});
+geoCtl.onAdd=()=>{const d=L.DomUtil.create('div','geo');d.innerHTML='<button type="button" id="geoBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button><div class="msg" id="geoMsg" hidden></div>';L.DomEvent.disableClickPropagation(d);return d};
+geoCtl.addTo(map);
+const geoLabel=()=>{const b=$('geoBtn');const t=tx(GEO.on?'Dejar de mostrar mi ubicación':'Dónde estoy');b.title=t;b.setAttribute('aria-label',t);b.classList.toggle('on',GEO.on)};
+let geoT=0;const geoSay=(m,keep)=>{const e=$('geoMsg');clearTimeout(geoT);e.textContent=m||'';e.hidden=!m;if(m&&!keep)geoT=setTimeout(()=>e.hidden=true,6000)};
+function geoStop(){if(GEO.id!==null)navigator.geolocation.clearWatch(GEO.id);GEO.id=null;GEO.on=false;if(GEO.mk){GEO.mk.remove();GEO.acc.remove();GEO.mk=GEO.acc=null}geoLabel()}
+function geoStart(){
+ if(!navigator.geolocation){geoSay(tx('Este navegador no permite usar la ubicación.'));return}
+ GEO.on=true;GEO.first=true;geoLabel();geoSay(tx('Buscando tu ubicación…'),true);
+ try{GEO.id=navigator.geolocation.watchPosition(pos=>{const ll=[pos.coords.latitude,pos.coords.longitude],a=pos.coords.accuracy||50;
+   if(!GEO.mk){GEO.acc=L.circle(ll,{radius:a,interactive:false,color:'#ff4fa3',weight:1,opacity:.6,fillColor:'#ff4fa3',fillOpacity:.08}).addTo(map);GEO.mk=L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map)}
+   else{GEO.mk.setLatLng(ll);GEO.acc.setLatLng(ll).setRadius(a)}
+   if(GEO.first){GEO.first=false;const inBcn=ll[0]>41.31&&ll[0]<41.47&&ll[1]>2.05&&ll[1]<2.24;
+    if(inBcn){map.setView(ll,Math.max(map.getZoom(),16));geoSay(a>150?tx('Ubicación aproximada (±')+Math.round(a)+' m).':'')}else geoSay(tx('Estás fuera de Barcelona: el punto no se verá en el mapa de la ciudad.'))}
+  },err=>{geoStop();geoSay(err.code===1?tx('No hay permiso para usar tu ubicación. Actívalo en el navegador (o en esta vista no está disponible: abre la web publicada).'):tx('No se pudo obtener tu ubicación. Prueba otra vez.'))},{enableHighAccuracy:true,maximumAge:15000,timeout:20000})}
+ catch(e){geoStop();geoSay(tx('En esta vista no se puede usar la ubicación. Abre la web publicada.'))}}
+$('geoBtn').addEventListener('click',()=>{if(GEO.on){geoStop();geoSay('')}else geoStart()});
+geoLabel();
+Object.assign(CA,{"Dónde estoy":"On sóc","Dejar de mostrar mi ubicación":"Deixar de mostrar la meva ubicació","Este navegador no permite usar la ubicación.":"Aquest navegador no permet fer servir la ubicació.","Buscando tu ubicación…":"Buscant la teva ubicació…","Ubicación aproximada (±":"Ubicació aproximada (±","Estás fuera de Barcelona: el punto no se verá en el mapa de la ciudad.":"Ets fora de Barcelona: el punt no es veurà al mapa de la ciutat.","No hay permiso para usar tu ubicación. Actívalo en el navegador (o en esta vista no está disponible: abre la web publicada).":"No hi ha permís per fer servir la teva ubicació. Activa'l al navegador (o en aquesta vista no està disponible: obre la web publicada).","No se pudo obtener tu ubicación. Prueba otra vez.":"No s'ha pogut obtenir la teva ubicació. Torna-ho a provar.","En esta vista no se puede usar la ubicación. Abre la web publicada.":"En aquesta vista no es pot fer servir la ubicació. Obre la web publicada."});
 const street=a=>(a||'').split(',')[0].trim().replace(/^\d+\s*\.?-?\s*/,'');
 const SMALL=new Set(['de','del','dels','la','les','el','els','i','a','d','l']);
 const title=s=>s.toLowerCase().replace(/[a-zà-ÿ·]+/g,(w,o)=>o&&SMALL.has(w)?w:w[0].toUpperCase()+w.slice(1)).replace(/\b(D|L)'/g,(m,c,o)=>o?c.toLowerCase()+"'":m);
@@ -472,7 +498,7 @@ $('lg').addEventListener('submit',async e=>{
 $('log').addEventListener('click',e=>{const id=e.target.dataset?.del;if(!id)return;const a=LOGS.filter(r=>r.id!==id);try{localStorage.setItem('aparcar-logs',JSON.stringify(a))}catch(err){}setLogs(a)});
 
 // idioma
-$('lang').addEventListener('click',e=>{const l=e.target.dataset?.l;if(!l||l===LANG)return;LANG=l;try{localStorage.setItem('rp-lang',l)}catch(err){}applyStatic();drawDays();map.closePopup();if(META){fillSelect();syncCtl();update();mine();logNote();if(!TR.length)$('load').textContent=tx('Cargando tramos… ')}});
+$('lang').addEventListener('click',e=>{const l=e.target.dataset?.l;if(!l||l===LANG)return;LANG=l;try{localStorage.setItem('rp-lang',l)}catch(err){}applyStatic();drawDays();geoLabel();map.closePopup();if(META){fillSelect();syncCtl();update();mine();logNote();if(!TR.length)$('load').textContent=tx('Cargando tramos… ')}});
 // eventos
 $('days').addEventListener('click',e=>{const d=e.target.dataset.d;if(d==null)return;st.live=false;st.d=+d;syncCtl();update()});
 $('hora').addEventListener('input',()=>{st.live=false;st.h=+$('hora').value;syncCtl();update()});
