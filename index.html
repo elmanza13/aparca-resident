@@ -454,6 +454,8 @@ function facts(){
 
 // registro: personal en este móvil + compartido anónimo (Supabase, opcional)
 const CFG=window.APARCA_CFG||{};const SHARED=!!(CFG.url&&CFG.key);
+// clave antigua (anon, empieza por eyJ) va también como Bearer; la nueva (sb_publishable_) solo como apikey
+const HDR=()=>/^eyJ/.test(CFG.key||'')?{apikey:CFG.key,Authorization:'Bearer '+CFG.key}:{apikey:CFG.key};
 let LOGS=[],COMM={};
 const RES0={verde:'verde',azul:'azul',cyd:'carga y descarga',parking:'parking',nada:'me rendí'};const RES=new Proxy({},{get:(o,k)=>RES0[k]?tx(RES0[k]):''});
 const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
@@ -479,12 +481,12 @@ function logNote(){$('logNote').textContent=tx('Tu historial se guarda solo en e
 function loadLocal(){$('shareRow').hidden=!SHARED;try{gotZone(JSON.parse(localStorage.getItem('aparcar-zona')||'null'))}catch(e){}try{setLogs(JSON.parse(localStorage.getItem('aparcar-logs')||'[]'))}catch(e){setLogs([])}logNote()}
 async function loadComm(){if(!SHARED)return;
  try{const since=new Date(Date.now()-90*864e5).toISOString();
-  const r=await fetch(CFG.url+'/rest/v1/busquedas?select=area,k,min&created_at=gte.'+encodeURIComponent(since)+'&limit=50000',{headers:{apikey:CFG.key,Authorization:'Bearer '+CFG.key}});
+  const r=await fetch(CFG.url+'/rest/v1/busquedas?select=area,k,min&created_at=gte.'+encodeURIComponent(since)+'&limit=50000',{headers:HDR()});
   if(!r.ok)throw 0;const rows=await r.json();const c={};
   for(const x of rows){if(typeof x.area!=='string'||!Number.isInteger(x.k)||!Number.isInteger(x.min))continue;(c[x.area+'|'+x.k]=c[x.area+'|'+x.k]||[]).push(x.min)}
   COMM=c;if(META&&st.b>=0){heat();vecinos()}}catch(e){const el=$('vecinos');if(el)el.textContent=tx('No se pudieron cargar los datos de vecinos ahora mismo.')}}
 async function share(r){const area=areaKey();if(!SHARED||!area||!$('lgShare').checked)return false;
- const x=await fetch(CFG.url+'/rest/v1/busquedas',{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+CFG.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({area,k:r.k,min:r.min,res:r.res})});
+ const x=await fetch(CFG.url+'/rest/v1/busquedas',{method:'POST',headers:{...HDR(),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({area,k:r.k,min:r.min,res:r.res})});
  if(!x.ok)throw 0;(COMM[area+'|'+r.k]=COMM[area+'|'+r.k]||[]).push(r.min);return true}
 $('lg').addEventListener('submit',async e=>{
  e.preventDefault();if(st.b<0){$('lgMsg').textContent=tx('Elige un barrio arriba.');return}

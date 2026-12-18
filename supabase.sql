@@ -11,6 +11,9 @@ create table if not exists public.busquedas (
 
 alter table public.busquedas enable row level security;
 
+-- Los proyectos nuevos no dan permisos a la web por defecto: solo leer y añadir.
+grant select, insert on public.busquedas to anon;
+
 -- Cualquiera puede añadir una búsqueda y leer todas. Nadie puede editar ni borrar
 -- desde la web (solo tú, desde el panel de Supabase).
 drop policy if exists "anon inserta" on public.busquedas;
