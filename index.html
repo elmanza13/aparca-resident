@@ -69,6 +69,7 @@ section select,section input[type=text],section input[type=number],section input
 .streets a{font-size:14px;color:var(--vdk);white-space:nowrap}
 .legend{display:flex;align-items:center;gap:8px;font-size:13px;color:#b8c0c6;padding:8px 16px;background:var(--asf);flex-wrap:wrap}
 .legend i{display:inline-block;width:22px;height:6px;border-radius:3px}
+#leg{display:inline-flex;flex-direction:column;gap:3px}.legend .ramp{display:inline-flex}.legend .ramp i{width:13px;border-radius:0}.legend .key{display:inline-flex;align-items:center;gap:5px}.legend .key i{width:14px}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;background:var(--line);border:2px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
 .facts div{background:var(--bg);padding:16px}
 .facts b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
@@ -96,7 +97,7 @@ form input,form select{width:100%}
 .mapwrap{position:relative}
 .share{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:8px;font-size:15px}.share input{width:20px;height:20px;accent-color:var(--vd)}
 .heat .real{box-shadow:inset 0 0 0 2px #ffd23f}
-.zl{color:#e8d48a;font:600 13px/18px Barlow,sans-serif;text-align:center;text-shadow:0 0 3px #1c2023,0 0 3px #1c2023;pointer-events:none}
+.zl{color:#cfd6db;font:600 13px/18px Barlow,sans-serif;text-align:center;text-shadow:0 0 3px #1c2023,0 0 3px #1c2023;pointer-events:none}
 .drawbar{position:absolute;left:56px;right:10px;top:10px;z-index:800;background:#1c2023ee;color:#f2f4f5;border:2px solid var(--yl);border-radius:12px;padding:12px 14px;font-size:15px}
 .drawbar p{margin:0 0 8px}.dbrow{display:flex;flex-wrap:wrap;gap:8px}.dbrow input{flex:1 1 140px}.drawbar .btn.ghost{color:#f2f4f5}
 .btn:disabled{opacity:.45;cursor:default}
@@ -139,7 +140,7 @@ footer{font-size:14px;color:var(--mute)}
    <div class="dbrow"><input type="text" id="zNom" placeholder="Zona 5" maxlength="40" aria-label="Nombre de la zona" data-ta>
    <button class="btn" type="button" id="zSave" disabled data-t>Guardar zona</button><button class="btn ghost" type="button" id="zUndo" data-t>Deshacer punto</button><button class="btn ghost" type="button" id="zCancel" data-t>Cancelar</button><button class="btn ghost" type="button" id="zDel" hidden data-t>Borrar zona</button></div>
   </div><div class="load" id="load">…</div></div>
-  <div class="legend"><span data-t>Probabilidad de encontrar hueco al pasar por el tramo:</span><span data-t>baja</span><span id="leg"></span><span data-t>alta</span><span><i style="background:#4a525a"></i> <span data-t>no disponible a esta hora</span></span></div>
+  <div class="legend"><span data-t>Probabilidad de encontrar hueco al pasar por el tramo:</span><span data-t>baja</span><span id="leg"></span><span data-t>alta</span><span class="key"><i style="background:#2fcd61"></i><span data-t>Verde</span></span><span class="key"><i style="background:#dcc22a"></i><span data-t>Carga y descarga</span></span><span class="key"><i style="background:#3f98f0"></i><span data-t>Azul</span></span><span><i style="background:#4a525a"></i> <span data-t>no disponible a esta hora</span></span></div>
  </div>
  <div class="panel">
   <div>
@@ -257,9 +258,13 @@ const RD=[
 [.004,.004,.004,.004,.004,.004,.006,.01,.02,.035,.035,.035,.03,.02,.015,.02,.03,.03,.03,.02,.02,.015,.01,.006],
 [.004,.004,.004,.004,.004,.004,.004,.006,.01,.02,.03,.03,.03,.02,.015,.02,.025,.025,.025,.02,.012,.008,.006,.004]];
 const SC=['#3a4842','#3f6a4b','#3f8d53','#37ad59','#2fcd61','#62e48b','#b9ffcb'];
+// colores por tipo: verde (0,1), carga y descarga amarillo (2), azul (3); más claro = más fácil
+const SCY=['#4a4636','#6b6234','#8f8231','#b8a42c','#dcc22a','#f2db4f','#fff3a8'];
+const SCB=['#36404d','#34557a','#3369a6','#327fd1','#3f98f0','#74b6ff','#c2e0ff'];
+const PAL=[SC,SC,SCY,SCB];
 const TH=[.06,.12,.2,.3,.42,.58];
 const OFF='#4a525a';
-$('leg').innerHTML=SC.map(c=>'<i style="background:'+c+'"></i>').join('');
+$('leg').innerHTML=PAL.slice(1).map(P=>'<span class="ramp">'+P.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span>').join('');
 
 let ZONE=null,NB=0,zLayer=null,drw=null,pendB=null;
 let ST=[],STN=[];
@@ -312,16 +317,16 @@ const Seg=L.Layer.extend({
   L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0]));c.width=s.x*r;c.height=s.y*r;c.style.width=s.x+'px';c.style.height=s.y+'px';
   const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.lineCap='round';
   const z=m.getZoom(),lw=Math.max(1.6,(z-12)*1.8),bd=m.getBounds().pad(.05);
-  const ps=SC.map(()=>new Path2D()),off=new Path2D(),hi=new Path2D();let nh=0;
+  const ps=PAL.map(P=>P.map(()=>new Path2D())),off=new Path2D(),hi=new Path2D();let nh=0;
   for(let i=0;i<TR.length;i++){const b=bucket[i];if(b===-2)continue;const t=TR[i];
    if(!bd.contains([t[0],t[1]])&&!bd.contains([t[2],t[3]]))continue;
    const a=m.latLngToContainerPoint([t[0],t[1]]),e=m.latLngToContainerPoint([t[2],t[3]]);
-   const p=b<0?off:ps[b];p.moveTo(a.x,a.y);p.lineTo(e.x,e.y);
+   const p=b<0?off:ps[t[4]][b];p.moveTo(a.x,a.y);p.lineTo(e.x,e.y);
    if(st.hi&&(st.b===NB?t[10]===1:t[7]===st.b)&&street(t[9])===st.hi){hi.moveTo(a.x,a.y);hi.lineTo(e.x,e.y);nh++}}
   drawBase(x,m,z,bd,false);
   x.lineWidth=lw;x.strokeStyle=OFF;x.stroke(off);
-  ps.forEach((p,b)=>{x.strokeStyle=SC[b];x.lineWidth=lw;x.stroke(p)});
-  if(nh){x.strokeStyle='#ffd23f';x.lineWidth=lw+3;x.stroke(hi)}
+  x.lineWidth=lw;ps.forEach((Q,ty)=>Q.forEach((p,b)=>{x.strokeStyle=PAL[ty][b];x.stroke(p)}));
+  if(nh){x.strokeStyle='#ffffff';x.lineWidth=lw+3;x.stroke(hi)}
   drawBase(x,m,z,bd,true);
  }});
 const seg=new Seg();
@@ -375,7 +380,7 @@ function barrioAt(lat,lng){if(ZONE&&inPoly(lat,lng,ZONE.pts))return NB;return ME
 function drawBarrios(){
  barrioLayers=META.barris.map((b,i)=>L.polygon(b.p,{interactive:false,color:'#6b757c',weight:1,opacity:.6,fill:false}).addTo(map));
 }
-function styleBarrios(){if(zLayer)zLayer.setStyle({weight:st.b===NB?4:2,opacity:st.b===NB?1:.7});barrioLayers.forEach((l,i)=>l.setStyle(i===st.b?{color:'#ffd23f',weight:3,opacity:1}:{color:'#6b757c',weight:1,opacity:.55}))}
+function styleBarrios(){if(zLayer)zLayer.setStyle({weight:st.b===NB?4:2,opacity:st.b===NB?1:.7});barrioLayers.forEach((l,i)=>l.setStyle(i===st.b?{color:'#ffffff',weight:3,opacity:1}:{color:'#6b757c',weight:1,opacity:.55}))}
 
 // render
 function update(zoom){
@@ -494,7 +499,7 @@ function applyZone(z){
  META.barris.length=NB;BY[NB]=[];
  if(zLayer){zLayer.remove();zLayer=null}
  for(let i=0;i<TR.length;i++){const t=TR[i];t[10]=ZONE&&inPoly((t[0]+t[2])/2,(t[1]+t[3])/2,ZONE.pts)?1:0;if(t[10])BY[NB].push(i)}
- if(ZONE){META.barris[NB]={n:ZONE.n,d:'Mi zona',p:[ZONE.pts]};zLayer=L.polygon(ZONE.pts,{interactive:false,color:'#ffd23f',weight:2,dashArray:'8 6',fillColor:'#ffd23f',fillOpacity:.06}).addTo(map)}
+ if(ZONE){META.barris[NB]={n:ZONE.n,d:'Mi zona',p:[ZONE.pts]};zLayer=L.polygon(ZONE.pts,{interactive:false,color:'#ffffff',weight:2,dashArray:'8 6',fillColor:'#ffffff',fillOpacity:.06}).addTo(map)}
  else if(st.b>=NB)st.b=META.barris.findIndex(b=>b.n==="la Dreta de l'Eixample");
  heatCache={};lastKey='';fillSelect();
 }
@@ -504,7 +509,7 @@ function gotZone(d){const z=d&&typeof d.code==='string'&&d.code?{code:d.code}:d&
  if(ZONE&&pendB===NB){st.b=NB;$('barrio').value=NB;pendB=null;update(true)}else update()}
 async function saveZone(z){zKey=JSON.stringify(z);try{z?localStorage.setItem('aparcar-zona',JSON.stringify(z.code?{code:z.code}:z)):localStorage.removeItem('aparcar-zona')}catch(e){}}
 function redrawDraw(){if(drw.layer)drw.layer.remove();const P=drw.pts;
- drw.layer=L.layerGroup([P.length>1?L.polygon(P,{interactive:false,color:'#ffd23f',weight:3,dashArray:'6 6',fillOpacity:.1}):null,...P.map(p=>L.circleMarker(p,{interactive:false,radius:6,color:'#ffd23f',weight:3,fillColor:'#1c2023',fillOpacity:1}))].filter(Boolean)).addTo(map);
+ drw.layer=L.layerGroup([P.length>1?L.polygon(P,{interactive:false,color:'#ffffff',weight:3,dashArray:'6 6',fillOpacity:.1}):null,...P.map(p=>L.circleMarker(p,{interactive:false,radius:6,color:'#ffffff',weight:3,fillColor:'#1c2023',fillOpacity:1}))].filter(Boolean)).addTo(map);
  $('zCount').textContent=P.length?P.length+tx(' punto')+(P.length>1?'s':'')+(P.length<3?tx(' (mínimo 3)'):''):'';$('zSave').disabled=P.length<3}
 function endDraw(){if(drw&&drw.layer)drw.layer.remove();drw=null;$('drawbar').hidden=true;map.getContainer().style.cursor='';if(zLayer)zLayer.setStyle({opacity:1})}
 $('dz').addEventListener('click',()=>{if(!TR.length)return;map.closePopup();const man=ZONE&&!ZONE.code;drw={pts:man?ZONE.pts.map(p=>[...p]):[]};$('zNom').value=man?ZONE.n:'';$('zDel').hidden=!man;$('drawbar').hidden=false;map.getContainer().style.cursor='crosshair';if(zLayer)zLayer.setStyle({opacity:0});
